@@ -1,7 +1,7 @@
 /* ============================================================
    월간 계획표 인쇄 — 방학 계획 같은 것을 종이에 짜는 용도
 
-   A4 세로 한 장에 한 달. 날짜 칸마다 오전·오후로 나누고
+   A4 가로 한 장에 한 달. 날짜 칸마다 오전·오후로 나누고
    각각 두 줄씩 적을 수 있게 비워 둡니다.
 
    위클리에 들어 있는 일정을 미리 채워 넣을 수 있습니다.
@@ -106,7 +106,7 @@ async function buildMonthPlan(startYear, startMonth, count, withWeekly, caption)
   $('#printout').innerHTML = months
     .map(({ y, m }) => `<div class="mppage">${monthPlanHTML(y, m, withWeekly, caption)}</div>`)
     .join('');
-  $('#pagerule').textContent = '@page { size: 210mm 297mm; margin: 0; }';
+  $('#pagerule').textContent = '@page { size: 297mm 210mm; margin: 0; }';
 }
 
 /* ---------- 인쇄 대화상자 ---------- */

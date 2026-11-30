@@ -771,28 +771,28 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   .ps-l.hw .ps-x { color: #6b7682; }
   .ps-l.hw.more .ps-x { color: #9aa2ab; font-size: 5.5pt; }
 
-  /* ===== 월간 계획표 — A4 세로 한 장에 한 달 ===== */
+  /* ===== 월간 계획표 — A4 가로 한 장에 한 달 ===== */
   .mppage { page-break-after: always; break-after: page; }
   .mppage:last-child { page-break-after: auto; break-after: auto; }
   .mplan {
-    width: 210mm; height: 297mm; padding: 11mm 10mm 10mm;
+    width: 297mm; height: 210mm; padding: 8mm 9mm 7mm;
     display: flex; flex-direction: column; overflow: hidden;
     font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
     color: #48525e; box-sizing: border-box;
   }
   .mp-head {
     flex: 0 0 auto; display: flex; align-items: flex-end; justify-content: space-between;
-    padding-bottom: 2mm; margin-bottom: 3mm; border-bottom: 0.5mm solid #77828f;
+    padding-bottom: 1.6mm; margin-bottom: 2.2mm; border-bottom: 0.5mm solid #77828f;
   }
   .mp-ttl { display: flex; align-items: baseline; gap: 3mm; }
-  .mp-yy  { font-size: 10pt; letter-spacing: .18em; color: #9aa2ab; }
-  .mp-mm  { font-size: 21pt; font-weight: 800; letter-spacing: -.02em; }
-  .mp-mm i { font-style: normal; font-size: 11pt; font-weight: 600; color: #9aa2ab; margin-left: 1.2mm; }
-  .mp-cap { font-size: 10pt; font-weight: 700; color: #7a848f; letter-spacing: .02em; }
+  .mp-yy  { font-size: 9pt; letter-spacing: .18em; color: #9aa2ab; }
+  .mp-mm  { font-size: 18pt; font-weight: 800; letter-spacing: -.02em; }
+  .mp-mm i { font-style: normal; font-size: 10pt; font-weight: 600; color: #9aa2ab; margin-left: 1.2mm; }
+  .mp-cap { font-size: 9.5pt; font-weight: 700; color: #7a848f; letter-spacing: .02em; }
 
   .mp-dows {
-    flex: 0 0 6mm; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-    font-size: 7pt; font-weight: 700; letter-spacing: .1em; color: #9aa2ab;
+    flex: 0 0 5mm; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    font-size: 6.5pt; font-weight: 700; letter-spacing: .1em; color: #9aa2ab;
   }
   .mp-dows div { display: flex; align-items: center; padding-left: 1.4mm; }
   .mp-dows div:first-child { color: #d98d94; }
@@ -812,7 +812,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   .mp-cell.out { background: #fafbfc; }
   .mp-cell.out .mp-n { color: #c3cad1; }
   .mp-d   { flex: 0 0 auto; display: flex; align-items: baseline; gap: 1.2mm; min-width: 0; }
-  .mp-n   { font-size: 10.5pt; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
+  .mp-n   { font-size: 9.5pt; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
   .mp-tag { font-size: 4.8pt; color: #9aa4ae; white-space: nowrap; overflow: hidden; min-width: 0; }
   .mp-cell.hol .mp-n, .mp-cell.hol .mp-tag { color: #c4606c; }
   .mp-cell.hol .mp-tag { font-weight: 700; }
