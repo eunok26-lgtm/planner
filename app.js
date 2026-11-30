@@ -2361,7 +2361,8 @@ function showView(v) {
   state.view = v;
   $$('.tab').forEach(t => t.classList.toggle('is-on', t.dataset.view === v));
   ['month', 'week', 'today', 'shop', 'kid'].forEach(k => { $('#view-' + k).hidden = (k !== v); });
-  $('#print-btn').hidden = (v !== 'week');
+  // 위클리는 주간 양식, 월간은 월간 계획표를 인쇄합니다
+  $('#print-btn').hidden = (v !== 'week' && v !== 'month');
   $('#title-btn').disabled = !(v === 'month' || v === 'week');   // 날짜 화면에서만 누를 수 있게
   const paged = (v === 'month' || v === 'week');
   $('#prev').style.visibility = $('#next').style.visibility = paged ? 'visible' : 'hidden';
@@ -2542,6 +2543,7 @@ function wire() {
     state.anchor = new Date(); renderAll(); syncCurrentView();
   };
   $('#print-btn').onclick = () => {
+    if (state.view === 'month') { openMonthPlan(); return; }
     const mon = startOfWeek(state.anchor, CFG.WEEK_START);
     $('#pd-note').textContent =
       `${mon.getMonth() + 1}월 ${mon.getDate()}일 주부터 인쇄합니다.`;
@@ -2582,6 +2584,7 @@ function wire() {
   wireHw();
   wireMeal();
   wireKid();
+  wireMonthPlan();
 
   REP_OPTIONS = $('#ev-rep').innerHTML;   // 원본 선택지 보관
   buildDayPicker();
@@ -3012,7 +3015,7 @@ async function start() {
 
 /* 요청하는 권한이 바뀌면 예전 로그인으로는 안 되므로 다시 동의를 받습니다.
    (위클리 캘린더를 만들려면 캘린더 관리 권한이 새로 필요해졌습니다) */
-const APP_VERSION = '86';
+const APP_VERSION = '87';
 const SCOPE_VERSION = '3';
 
 async function boot() {

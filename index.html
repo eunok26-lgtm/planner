@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=86">
+<link rel="stylesheet" href="app.css?v=87">
 <style id="pagerule">@page { size: 297mm 210mm; margin: 0; }</style>
 </head>
 <body>
@@ -411,6 +411,37 @@
   </div>
 </div>
 
+<!-- 월간 계획표 인쇄 (방학 계획 같은 것을 종이에 짜는 용도) -->
+<div id="mpdlg" class="sheet-back" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <button class="mini ghost" id="mp-cancel">취소</button>
+      <strong>월간 계획표 인쇄</strong>
+      <button class="mini solid" id="mp-go">인쇄</button>
+    </div>
+    <div class="fld">
+      <span>몇 달치</span>
+      <div class="segbtn" id="mp-count">
+        <button data-n="1">1달</button><button data-n="2" class="on">2달</button>
+        <button data-n="3">3달</button>
+      </div>
+    </div>
+    <div class="fld">
+      <span>위클리 일정</span>
+      <div class="segbtn" id="mp-wk">
+        <button data-w="0">빼고 (빈 양식)</button>
+        <button data-w="1" class="on">함께 채우기</button>
+      </div>
+    </div>
+    <div class="fld">
+      <span>제목 (없으면 비워 두세요)</span>
+      <input id="mp-cap" type="text" placeholder="예: 겨울방학 계획표" maxlength="30">
+    </div>
+    <p class="fld-note" id="mp-note"></p>
+    <p class="fld-note">A4 세로 한 장에 한 달. 날짜마다 오전·오후로 나뉘고 각각 두 줄씩 적을 수 있습니다.</p>
+  </div>
+</div>
+
 
 <!-- 인쇄 전용 출력물 — 화면에는 안 보이고 인쇄할 때만 쓰입니다 -->
 <div id="printout" aria-hidden="true"></div>
@@ -418,13 +449,14 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=86"></script>
-<script src="korean-calendar.js?v=86"></script>
-<script src="lunar.js?v=86"></script>
-<script src="drive.js?v=86"></script>
-<script src="homework.js?v=86"></script>
-<script src="meal.js?v=86"></script>
-<script src="kid.js?v=86"></script>
-<script src="app.js?v=86"></script>
+<script src="config.js?v=87"></script>
+<script src="korean-calendar.js?v=87"></script>
+<script src="lunar.js?v=87"></script>
+<script src="drive.js?v=87"></script>
+<script src="homework.js?v=87"></script>
+<script src="meal.js?v=87"></script>
+<script src="kid.js?v=87"></script>
+<script src="monthplan.js?v=87"></script>
+<script src="app.js?v=87"></script>
 </body>
 </html>
