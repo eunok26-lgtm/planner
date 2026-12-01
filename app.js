@@ -1333,15 +1333,20 @@ function renderWeek() {
 }
 
 /* ============================================================
-   7. 오늘
+   7. 체크리스트 — 할 일과 쇼핑을 한 화면에서 좌우로 봅니다
    ============================================================ */
-/* 할 일 화면. 일정은 월간·위클리·아이일정에서 보므로 여기서는 할 일만 다룹니다. */
-function renderToday() {
+/* 일정은 월간·위클리·아이일정에서 보므로 여기서는 할 일과 쇼핑만 다룹니다. */
+function renderList() {
   const d = new Date();
-  $('#title').textContent = '할 일';
+  $('#title').textContent = '체크리스트';
   $('#subtitle').textContent =
     `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW_KR[d.getDay()]})`;
+  renderTodo();
+  renderShop();
+}
 
+/* 할 일 — 끝낸 것은 아래로 */
+function renderTodo() {
   const sorted = [...store.todo].sort((a, b) => a.done - b.done);
   $('#todo-list').innerHTML = sorted.length
     ? sorted.map(t => taskRow('todo', t)).join('')
@@ -1356,13 +1361,8 @@ function taskRow(which, t) {
     </div>`;
 }
 
-/* ============================================================
-   8. 쇼핑
-   ============================================================ */
+/* 쇼핑 — 분류별로 모아서 보여줍니다 */
 function renderShop() {
-  $('#title').textContent = '쇼핑 리스트';
-  $('#subtitle').textContent = '';
-
   const sel = $('#shop-cat');
   if (!sel.childElementCount) {
     sel.innerHTML = CFG.SHOP_CATEGORIES.map(c => `<option>${esc(c)}</option>`).join('');
@@ -2352,15 +2352,14 @@ function applyCalToggle() {
 function renderAll() {
   if (state.view === 'month') renderMonth();
   else if (state.view === 'week') renderWeek();
-  else if (state.view === 'today') renderToday();
   else if (state.view === 'kid') renderKid();
-  else renderShop();
+  else renderList();
 }
 
 function showView(v) {
   state.view = v;
   $$('.tab').forEach(t => t.classList.toggle('is-on', t.dataset.view === v));
-  ['month', 'week', 'today', 'shop', 'kid'].forEach(k => { $('#view-' + k).hidden = (k !== v); });
+  ['month', 'week', 'list', 'kid'].forEach(k => { $('#view-' + k).hidden = (k !== v); });
   // 위클리는 주간 양식, 월간은 월간 계획표를 인쇄합니다
   $('#print-btn').hidden = (v !== 'week' && v !== 'month');
   $('#title-btn').disabled = !(v === 'month' || v === 'week');   // 날짜 화면에서만 누를 수 있게
@@ -2386,8 +2385,8 @@ function syncCurrentView() {
       }
       await applySeriesPins();
       if (state.view === 'month') prefetchMonthSides();
-    } else if (state.view === 'today') {
-      await loadTasks();          // 할 일만 다루므로 일정은 읽지 않습니다
+    } else if (state.view === 'list') {
+      await loadTasks();          // 할 일·쇼핑만 다루므로 일정은 읽지 않습니다
     } else if (state.view === 'kid') {
       // 아이 일정은 오늘과 이번 주를 봅니다 (주가 달을 걸치면 그 달도 함께)
       const now = new Date();
@@ -3015,7 +3014,7 @@ async function start() {
 
 /* 요청하는 권한이 바뀌면 예전 로그인으로는 안 되므로 다시 동의를 받습니다.
    (위클리 캘린더를 만들려면 캘린더 관리 권한이 새로 필요해졌습니다) */
-const APP_VERSION = '88';
+const APP_VERSION = '89';
 const SCOPE_VERSION = '3';
 
 async function boot() {

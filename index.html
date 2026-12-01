@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=88">
+<link rel="stylesheet" href="app.css?v=89">
 <style id="pagerule">@page { size: 297mm 210mm; margin: 0; }</style>
 </head>
 <body>
@@ -22,7 +22,7 @@
   <div class="gate-card">
     <div class="gate-mark"></div>
     <h1>플래너</h1>
-    <p class="gate-sub">구글 캘린더에 연결해서<br>월간 · 위클리 · 할 일 · 쇼핑을 한 곳에서 관리합니다.</p>
+    <p class="gate-sub">구글 캘린더에 연결해서<br>월간 · 위클리 · 체크리스트를 한 곳에서 관리합니다.</p>
     <button id="signin" class="btn-primary">구글 계정으로 시작하기</button>
     <p id="gate-msg" class="gate-msg"></p>
   </div>
@@ -83,10 +83,24 @@
       </section>
     </section>
 
-    <!-- 오늘 할 일 -->
-    <section class="view pane" id="view-today" hidden>
-      <h2 class="pane-h">할 일<button class="mini" id="add-todo">+ 추가</button></h2>
-      <div id="todo-list" class="task-list"></div>
+    <!-- 체크리스트 — 할 일과 쇼핑을 좌우로 나눠서 봅니다 -->
+    <section class="view pane" id="view-list" hidden>
+      <div class="cl-split">
+        <div class="cl-col">
+          <h2 class="pane-h">할 일<button class="mini" id="add-todo">+ 추가</button></h2>
+          <div id="todo-list" class="task-list"></div>
+        </div>
+        <div class="cl-col">
+          <h2 class="pane-h">쇼핑</h2>
+          <div class="shop-add">
+            <input id="shop-input" type="text" placeholder="살 것 입력 후 Enter" autocomplete="off">
+            <select id="shop-cat"></select>
+            <button class="mini solid" id="shop-add-btn">추가</button>
+          </div>
+          <div id="shop-list" class="shop-list"></div>
+          <button class="mini ghost" id="shop-clear">완료 항목 비우기</button>
+        </div>
+      </div>
     </section>
 
     <!-- 아이 일정 (습관 앱의 '내 일정' 과 같은 자료) -->
@@ -102,24 +116,13 @@
       <h2 class="pane-h">📅 이번 주</h2>
       <div class="kid-week" id="kid-week"></div>
     </section>
-    <!-- 쇼핑 -->
-    <section class="view pane" id="view-shop" hidden>
-      <div class="shop-add">
-        <input id="shop-input" type="text" placeholder="살 것 입력 후 Enter" autocomplete="off">
-        <select id="shop-cat"></select>
-        <button class="mini solid" id="shop-add-btn">추가</button>
-      </div>
-      <div id="shop-list" class="shop-list"></div>
-      <button class="mini ghost" id="shop-clear">완료 항목 비우기</button>
-    </section>
   </main>
 
   <nav class="tabbar">
     <button class="tab is-on" data-view="month"><span>월간</span></button>
     <button class="tab" data-view="week"><span>위클리</span></button>
     <button class="tab" data-view="kid"><span>아이일정</span></button>
-    <button class="tab" data-view="today"><span>할 일</span></button>
-    <button class="tab" data-view="shop"><span>쇼핑</span></button>
+    <button class="tab" data-view="list"><span>체크리스트</span></button>
   </nav>
 </div>
 
@@ -449,14 +452,14 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=88"></script>
-<script src="korean-calendar.js?v=88"></script>
-<script src="lunar.js?v=88"></script>
-<script src="drive.js?v=88"></script>
-<script src="homework.js?v=88"></script>
-<script src="meal.js?v=88"></script>
-<script src="kid.js?v=88"></script>
-<script src="monthplan.js?v=88"></script>
-<script src="app.js?v=88"></script>
+<script src="config.js?v=89"></script>
+<script src="korean-calendar.js?v=89"></script>
+<script src="lunar.js?v=89"></script>
+<script src="drive.js?v=89"></script>
+<script src="homework.js?v=89"></script>
+<script src="meal.js?v=89"></script>
+<script src="kid.js?v=89"></script>
+<script src="monthplan.js?v=89"></script>
+<script src="app.js?v=89"></script>
 </body>
 </html>
