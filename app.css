@@ -545,6 +545,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 }
 .menu-item:last-child { border-bottom: none; }
 .menu-item.mute { color: var(--mute); font-weight: 500; }
+.menu-item.warn { color: var(--hol); }
 .menu-item small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--mute); }
 
 /* 반복 일정 관리 */

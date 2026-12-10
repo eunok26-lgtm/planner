@@ -104,9 +104,10 @@ const hwRepeatFor = d =>
 const HW_BUCKETS = ['all', '0', '1', '2', '3', '4', '5', '6'];
 const hwRepeatCount = r => !r ? 0 : HW_BUCKETS.reduce((n, k) => n + ((r[k] || []).length), 0);
 
-/* 반복을 끝내는 방법은 두 가지입니다.
-     틀의 until : 'YYYY-MM-DD'  그 날짜부터 안 넣습니다 ('이 날짜 이후로 모두 지우기')
-     stopped    : 아예 치운 것. 예전 파일은 id 문자열, 지금은 { id, from } 도 받습니다. */
+/* 반복이 걸리는 기간은 틀에 적어 둡니다.
+     from  : 'YYYY-MM-DD'  그 날짜부터 넣습니다 (넣은 날 이전에는 들어가지 않습니다)
+     until : 'YYYY-MM-DD'  그 날짜부터 안 넣습니다 ('이 날짜 이후로 모두 지우기')
+   stopped 는 틀을 아예 치운 것. 예전 파일은 id 문자열, 지금은 { id, from } 도 받습니다. */
 function hwStoppedMap(rep) {
   const m = new Map();
   for (const s of ((rep && rep.stopped) || [])) {
@@ -116,13 +117,24 @@ function hwStoppedMap(rep) {
   return m;
 }
 
-/** (반복 id, 날짜) → 그 날에는 이미 끝난 반복인가 */
-function hwEndedFn(rep) {
+/** '전체 다 지우기' 한 반복 — 날짜와 상관없이, 지난 주에서도 뺍니다 */
+function hwGoneFn(rep) {
   const m = hwStoppedMap(rep);
+  return repId => m.has(repId) && !m.get(repId);
+}
+
+/** (반복 id, 날짜) → 그 날에는 이 반복이 빠지는가 (아직 시작 전이거나 이미 끝남) */
+function hwOffFn(rep) {
+  const till = hwStoppedMap(rep);                 // 끝난 날짜 ('' 면 언제나)
+  const since = new Map();                        // 시작한 날짜
   for (const k of HW_BUCKETS)
-    for (const r of ((rep && rep[k]) || []))
-      if (r.until && !m.has(r.id)) m.set(r.id, r.until);
-  return (repId, ds) => m.has(repId) && (!m.get(repId) || ds >= m.get(repId));
+    for (const r of ((rep && rep[k]) || [])) {
+      if (r.until && !till.has(r.id)) till.set(r.id, r.until);
+      if (r.from) since.set(r.id, r.from);
+    }
+  return (repId, ds) =>
+    (since.has(repId) && ds < since.get(repId)) ||
+    (till.has(repId) && (!till.get(repId) || ds >= till.get(repId)));
 }
 
 /** 기기에 있던 틀과 드라이브에서 받은 틀을 합칩니다.
@@ -173,7 +185,8 @@ function hwHealRepeat(mon) {
   for (const [rid, e] of seen) {
     // 여러 요일에 흩어져 있으면 매일 반복이던 것입니다
     const k = e.days.size > 1 ? 'all' : String([...e.days][0]);
-    (hwRepeat[k] = hwRepeat[k] || []).push({ id: rid, text: e.text });
+    // 되살린 것은 이 주부터로 둡니다 — 지난 주까지 거슬러 올라가 채우지 않게
+    (hwRepeat[k] = hwRepeat[k] || []).push({ id: rid, text: e.text, from: mon });
   }
   return true;
 }
@@ -185,7 +198,7 @@ function hwFillWeek(data, repeat, mon) {
   data.days = data.days || {};
   data.hide = data.hide || {};
   const start = parseYmd(mon);
-  const ended = hwEndedFn(repeat);
+  const offRep = hwOffFn(repeat);
   let added = false;
   for (let i = 0; i < 7; i++) {
     const d = addDays(start, i), ds = ymd(d);
@@ -196,7 +209,7 @@ function hwFillWeek(data, repeat, mon) {
     for (const r of list) {
       if (have.some(x => x.rep === r.id)) continue;      // 이미 들어와 있음
       if (off.includes(r.id)) continue;                  // 이번 주에 빼 둔 것
-      if (ended(r.id, ds)) continue;                     // 이 날짜부터는 그만둔 반복
+      if (offRep(r.id, ds)) continue;                    // 아직 시작 전이거나 그만둔 반복
       have.push({ id: hwUid(), text: r.text, done: false, rep: r.id });
       added = true;
     }
@@ -217,38 +230,43 @@ async function hwForPrint(mon) {
     : await hwFetchWeek(mon);
   const rep = hwRepeat || await hwFetchRepeat();
 
-  if (mon >= ymd(startOfWeek(new Date(), CFG.WEEK_START))) {
-    const ended = hwEndedFn(rep);
-    for (const ds of Object.keys(data.days))
-      data.days[ds] = (data.days[ds] || []).filter(t => !(t.rep && ended(t.rep, ds)));
-  }
+  const gone = hwGoneFn(rep), offRep = hwOffFn(rep);
+  const drop = (mon < ymd(startOfWeek(new Date(), CFG.WEEK_START)))
+    ? (id) => gone(id)                            // 지난 주는 아예 치운 것만 뺍니다
+    : offRep;
+  for (const ds of Object.keys(data.days))
+    data.days[ds] = (data.days[ds] || []).filter(t => !(t.rep && drop(t.rep, ds)));
   hwFillWeek(data, rep, mon);
   return data.days;
 }
 
 /** 이미 찍혀 있던 주를 지금 틀에 맞춥니다 — 그만둔 것은 빼고, 바뀐 이름은 따라갑니다.
-    앞으로의 주만 손봅니다 — 지난 주는 그때 한 기록이라 그대로 둡니다.
+    지난 주는 그때 한 기록이라 그대로 두되,
+    '전체 다 지우기' 한 반복만은 지난 주에서도 뺍니다.
     바뀐 게 있으면 true */
 function hwStripStopped(mon) {
   if (!hwData || !hwRepeat) return false;
-  if (mon < ymd(startOfWeek(new Date(), CFG.WEEK_START))) return false;
-
-  /* 반복 이름이 바뀌었으면 이미 찍혀 있던 것도 따라갑니다 */
-  const names = new Map();
-  for (const k of HW_BUCKETS) for (const r of (hwRepeat[k] || [])) names.set(r.id, r.text);
+  const past = mon < ymd(startOfWeek(new Date(), CFG.WEEK_START));
   let cut = false;
-  for (const ds of Object.keys(hwData.days)) {
-    for (const t of (hwData.days[ds] || [])) {
-      if (t.rep && names.has(t.rep) && t.text !== names.get(t.rep)) {
-        t.text = names.get(t.rep); cut = true;
+
+  /* 반복 이름이 바뀌었으면 이미 찍혀 있던 것도 따라갑니다 (지난 주는 그대로) */
+  if (!past) {
+    const names = new Map();
+    for (const k of HW_BUCKETS) for (const r of (hwRepeat[k] || [])) names.set(r.id, r.text);
+    for (const ds of Object.keys(hwData.days)) {
+      for (const t of (hwData.days[ds] || [])) {
+        if (t.rep && names.has(t.rep) && t.text !== names.get(t.rep)) {
+          t.text = names.get(t.rep); cut = true;
+        }
       }
     }
   }
 
-  const ended = hwEndedFn(hwRepeat);
+  const gone = hwGoneFn(hwRepeat), offRep = hwOffFn(hwRepeat);
+  const drop = past ? (id) => gone(id) : offRep;
   for (const ds of Object.keys(hwData.days)) {
     const list = hwData.days[ds] || [];
-    const kept = list.filter(t => !(t.rep && ended(t.rep, ds)));
+    const kept = list.filter(t => !(t.rep && drop(t.rep, ds)));
     if (kept.length !== list.length) { hwData.days[ds] = kept; cut = true; }
   }
   return cut;
@@ -412,14 +430,27 @@ function openHwSheet(ds, id) {
     '<option value="day">매일</option>';
   sel.value = bucket === 'all' ? 'day' : bucket ? 'week' : '';
   sel.disabled = !!bucket;
-  $('#hw-rep-note').hidden = !bucket;
-  if (bucket) $('#hw-rep-note').textContent =
-    (bucket === 'all' ? '매일' : `매주 ${DOW_KR[d.getDay()]}요일마다`) +
-    ' 반복 중입니다. 반복을 그만두려면 아래에서 지우세요.';
+  if (bucket) {
+    $('#hw-rep-note').hidden = false;
+    $('#hw-rep-note').textContent =
+      (bucket === 'all' ? '매일' : `매주 ${DOW_KR[d.getDay()]}요일마다`) +
+      ' 반복 중입니다. 반복을 그만두려면 아래에서 지우세요.';
+  } else {
+    hwRepHint();
+  }
   $('#hw-del').hidden = !item;
 
   $('#hwsheet').hidden = false;
   setTimeout(() => $('#hw-text').focus(), 60);
+}
+
+/** 반복을 고르면 '언제부터' 인지 알려 줍니다 (지난 날짜에는 안 들어갑니다) */
+function hwRepHint() {
+  const sel = $('#hw-rep-mode');
+  const on = !sel.disabled && !!sel.value;
+  $('#hw-rep-note').hidden = !on;
+  if (on) $('#hw-rep-note').textContent =
+    '이 날짜부터 들어갑니다. 지난 날짜에는 넣지 않습니다.';
 }
 
 function closeHwSheet() { $('#hwsheet').hidden = true; hwEditing = null; }
@@ -436,10 +467,11 @@ async function saveHwSheet() {
     const k = (mode === 'day') ? 'all' : String(parseYmd(ds).getDay());
     hwRepeat = hwRepeat || {};
     const rid = hwUid();
-    (hwRepeat[k] = hwRepeat[k] || []).push({ id: rid, text });
+    // from — 넣은 날짜부터입니다. 지난 날짜(같은 주의 지난 요일 포함)에는 들어가지 않습니다.
+    (hwRepeat[k] = hwRepeat[k] || []).push({ id: rid, text, from: ds });
     item.rep = rid;
     await hwSaveRepeat();
-    // 매일 반복이면 이번 주 나머지 날에도 바로 채웁니다
+    // 매일 반복이면 이번 주 남은 날에도 바로 채웁니다
     if (k === 'all') hwMaterialize(hwWeek);
   };
 
@@ -481,17 +513,27 @@ async function deleteHwItem(ds, id) {
   const item = list.find(t => t.id === id);
   if (!item) return;
 
-  let after = false;
+  let pick = 'one';
   const bucket = item.rep ? hwRepeatBucket(item.rep) : null;
   if (item.rep) {
-    const pick = await askHwScope(bucket === 'all' ? '매일' : '매주');
+    pick = await askHwScope(bucket === 'all' ? '매일' : '매주');
     if (!pick) return;
-    after = (pick === 'after');
+    if (pick === 'gone' &&
+        !confirm('지난 주에 적어 둔 것까지 모두 없앱니다. 되돌릴 수 없습니다.\n그래도 지울까요?')) return;
   } else if (!confirm('이 할 일을 지울까요?')) return;
 
+  const after = (pick === 'after');
   hwData.days[ds] = list.filter(t => t.id !== id);
 
-  if (after && item.rep) {
+  if (pick === 'gone' && item.rep) {
+    // 틀에서 치우고, 어느 주에서든 빠지도록 적어 둡니다 (지난 주는 그 주를 열 때 정리됩니다)
+    hwRepeat = hwRepeat || {};
+    if (bucket) hwRepeat[bucket] = (hwRepeat[bucket] || []).filter(x => x.id !== item.rep);
+    hwRepeat.stopped = [...(hwRepeat.stopped || []), item.rep].slice(-200);
+    await hwSaveRepeat();
+    for (const k of Object.keys(hwData.days))
+      hwData.days[k] = (hwData.days[k] || []).filter(t => t.rep !== item.rep);
+  } else if (after && item.rep) {
     hwRepeat = hwRepeat || {};
     const tmpl = bucket && (hwRepeat[bucket] || []).find(x => x.id === item.rep);
     if (tmpl) {
@@ -510,7 +552,8 @@ async function deleteHwItem(ds, id) {
   }
   renderHw(parseYmd(hwWeek));
   hwTouch();
-  toast(after ? '이 날짜 이후로 지웠습니다' : '이 날에서만 지웠습니다');
+  toast(pick === 'gone' ? '반복을 전부 지웠습니다'
+      : after ? '이 날짜 이후로 지웠습니다' : '이 날에서만 지웠습니다');
 }
 
 /** '이 날만' / '이 날짜 이후로 모두' 를 묻습니다 */
@@ -520,6 +563,8 @@ function askHwScope(kind = '매주') {
     $('#hs-h').textContent = kind + ' 반복하는 할 일';
     $('#hs-after-note').textContent =
       '앞으로의 ' + kind + ' 반복이 끝납니다. 지난 날짜에 적어 둔 것은 그대로 둡니다.';
+    $('#hs-gone-note').textContent =
+      '지난 주에 적어 둔 것까지 모두 없앱니다. 되돌릴 수 없습니다.';
     box.hidden = false;
     const done = v => { box.hidden = true; box.onclick = null; resolve(v); };
     box.onclick = e => {
@@ -636,6 +681,7 @@ function wireHw() {
     if (act && act.act === 'edit') openHwSheet(ds, item.dataset.id);
   };
 
+  $('#hw-rep-mode').onchange = hwRepHint;
   $('#hw-cancel').onclick = closeHwSheet;
   $('#hwsheet').onclick = e => { if (e.target.id === 'hwsheet') closeHwSheet(); };
   $('#hw-save').onclick = saveHwSheet;
