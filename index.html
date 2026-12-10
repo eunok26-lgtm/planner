@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=89">
+<link rel="stylesheet" href="app.css?v=90">
 <style id="pagerule">@page { size: 297mm 210mm; margin: 0; }</style>
 </head>
 <body>
@@ -327,8 +327,9 @@
   <div class="sheet-card" role="dialog" aria-modal="true">
     <strong class="ask-h" id="hs-h">매주 반복하는 할 일</strong>
     <p class="ask-p">어디까지 지울까요?</p>
-    <button class="menu-item" data-hs="one">이번 주만 지우기</button>
-    <button class="menu-item" data-hs="all" id="hs-all">매주 반복 그만하기</button>
+    <button class="menu-item" data-hs="one">이 날짜만 지우기</button>
+    <button class="menu-item" data-hs="after">이 날짜 이후로 모두 지우기
+      <small id="hs-after-note"></small></button>
     <button class="menu-item mute" data-hs="">취소</button>
   </div>
 </div>
@@ -452,14 +453,14 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=89"></script>
-<script src="korean-calendar.js?v=89"></script>
-<script src="lunar.js?v=89"></script>
-<script src="drive.js?v=89"></script>
-<script src="homework.js?v=89"></script>
-<script src="meal.js?v=89"></script>
-<script src="kid.js?v=89"></script>
-<script src="monthplan.js?v=89"></script>
-<script src="app.js?v=89"></script>
+<script src="config.js?v=90"></script>
+<script src="korean-calendar.js?v=90"></script>
+<script src="lunar.js?v=90"></script>
+<script src="drive.js?v=90"></script>
+<script src="homework.js?v=90"></script>
+<script src="meal.js?v=90"></script>
+<script src="kid.js?v=90"></script>
+<script src="monthplan.js?v=90"></script>
+<script src="app.js?v=90"></script>
 </body>
 </html>

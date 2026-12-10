@@ -10,6 +10,7 @@
 
    매주 반복은 '틀' 이고, 주가 열릴 때 그 주 파일로 한 벌 찍어냅니다.
    그래서 이번 주만 지우거나 순서를 바꿔도 다음 주는 그대로입니다.
+   반복을 끝낼 때는 틀에 until(그 날짜부터 그만) 을 적어 두고, 지난 날짜는 건드리지 않습니다.
    ============================================================ */
 
 let HW_ON = localStorage.getItem('planner.hw.on') === '1';
@@ -103,13 +104,34 @@ const hwRepeatFor = d =>
 const HW_BUCKETS = ['all', '0', '1', '2', '3', '4', '5', '6'];
 const hwRepeatCount = r => !r ? 0 : HW_BUCKETS.reduce((n, k) => n + ((r[k] || []).length), 0);
 
+/* 반복을 끝내는 방법은 두 가지입니다.
+     틀의 until : 'YYYY-MM-DD'  그 날짜부터 안 넣습니다 ('이 날짜 이후로 모두 지우기')
+     stopped    : 아예 치운 것. 예전 파일은 id 문자열, 지금은 { id, from } 도 받습니다. */
+function hwStoppedMap(rep) {
+  const m = new Map();
+  for (const s of ((rep && rep.stopped) || [])) {
+    if (typeof s === 'string') m.set(s, '');
+    else if (s && s.id) m.set(s.id, s.from || '');
+  }
+  return m;
+}
+
+/** (반복 id, 날짜) → 그 날에는 이미 끝난 반복인가 */
+function hwEndedFn(rep) {
+  const m = hwStoppedMap(rep);
+  for (const k of HW_BUCKETS)
+    for (const r of ((rep && rep[k]) || []))
+      if (r.until && !m.has(r.id)) m.set(r.id, r.until);
+  return (repId, ds) => m.has(repId) && (!m.get(repId) || ds >= m.get(repId));
+}
+
 /** 기기에 있던 틀과 드라이브에서 받은 틀을 합칩니다.
     드라이브 쪽을 기본으로 하되, 기기에만 있는 것은 살려 둡니다.
     (저장이 한 번 실패해도 반복이 조용히 사라지지 않게 하려는 것입니다.
      단, 다른 기기에서 '반복 그만하기' 한 것은 stopped 에 적혀 있으므로 되살리지 않습니다.) */
 function hwRepeatMerge(local, remote) {
   const out = { ...(remote || {}) };
-  const stopped = new Set(out.stopped || []);
+  const stopped = hwStoppedMap(out);
   if (!local) return out;
   for (const k of HW_BUCKETS) {
     const mine = local[k] || [];
@@ -132,7 +154,7 @@ function hwHealRepeat(mon) {
   if (mon < thisMon) return false;                    // 지난 주에서는 되살리지 않습니다
 
   hwRepeat = hwRepeat || {};
-  const stopped = new Set(hwRepeat.stopped || []);
+  const stopped = hwStoppedMap(hwRepeat);
   const known = new Set();
   for (const k of HW_BUCKETS) for (const r of (hwRepeat[k] || [])) known.add(r.id);
 
@@ -163,6 +185,7 @@ function hwFillWeek(data, repeat, mon) {
   data.days = data.days || {};
   data.hide = data.hide || {};
   const start = parseYmd(mon);
+  const ended = hwEndedFn(repeat);
   let added = false;
   for (let i = 0; i < 7; i++) {
     const d = addDays(start, i), ds = ymd(d);
@@ -173,6 +196,7 @@ function hwFillWeek(data, repeat, mon) {
     for (const r of list) {
       if (have.some(x => x.rep === r.id)) continue;      // 이미 들어와 있음
       if (off.includes(r.id)) continue;                  // 이번 주에 빼 둔 것
+      if (ended(r.id, ds)) continue;                     // 이 날짜부터는 그만둔 반복
       have.push({ id: hwUid(), text: r.text, done: false, rep: r.id });
       added = true;
     }
@@ -193,10 +217,10 @@ async function hwForPrint(mon) {
     : await hwFetchWeek(mon);
   const rep = hwRepeat || await hwFetchRepeat();
 
-  const stopped = new Set((rep && rep.stopped) || []);
-  if (stopped.size) {
+  if (mon >= ymd(startOfWeek(new Date(), CFG.WEEK_START))) {
+    const ended = hwEndedFn(rep);
     for (const ds of Object.keys(data.days))
-      data.days[ds] = (data.days[ds] || []).filter(t => !(t.rep && stopped.has(t.rep)));
+      data.days[ds] = (data.days[ds] || []).filter(t => !(t.rep && ended(t.rep, ds)));
   }
   hwFillWeek(data, rep, mon);
   return data.days;
@@ -221,12 +245,10 @@ function hwStripStopped(mon) {
     }
   }
 
-  const stopped = new Set(hwRepeat.stopped || []);
-  if (!stopped.size) return cut;
-
+  const ended = hwEndedFn(hwRepeat);
   for (const ds of Object.keys(hwData.days)) {
     const list = hwData.days[ds] || [];
-    const kept = list.filter(t => !(t.rep && stopped.has(t.rep)));
+    const kept = list.filter(t => !(t.rep && ended(t.rep, ds)));
     if (kept.length !== list.length) { hwData.days[ds] = kept; cut = true; }
   }
   return cut;
@@ -459,39 +481,45 @@ async function deleteHwItem(ds, id) {
   const item = list.find(t => t.id === id);
   if (!item) return;
 
-  let alsoRepeat = false;
+  let after = false;
   const bucket = item.rep ? hwRepeatBucket(item.rep) : null;
   if (item.rep) {
     const pick = await askHwScope(bucket === 'all' ? '매일' : '매주');
     if (!pick) return;
-    alsoRepeat = (pick === 'all');
+    after = (pick === 'after');
   } else if (!confirm('이 할 일을 지울까요?')) return;
 
   hwData.days[ds] = list.filter(t => t.id !== id);
-  if (alsoRepeat && hwRepeat && bucket) {
-    hwRepeat[bucket] = (hwRepeat[bucket] || []).filter(x => x.id !== item.rep);
-    // 그만둔 것을 적어 둡니다 — 다른 기기에 남아 있던 틀 때문에 되살아나지 않게
-    hwRepeat.stopped = [...(hwRepeat.stopped || []), item.rep].slice(-200);
-    await hwSaveRepeat();
-    // 매일 반복이면 이번 주 다른 날에 들어와 있는 것도 함께 치웁니다
-    if (bucket === 'all') {
-      for (const k of Object.keys(hwData.days))
-        hwData.days[k] = (hwData.days[k] || []).filter(t => t.rep !== item.rep);
+
+  if (after && item.rep) {
+    hwRepeat = hwRepeat || {};
+    const tmpl = bucket && (hwRepeat[bucket] || []).find(x => x.id === item.rep);
+    if (tmpl) {
+      // 이 날짜부터 안 넣습니다. 지난 날짜에 적어 둔 것은 기록이라 그대로 둡니다.
+      tmpl.until = (tmpl.until && tmpl.until < ds) ? tmpl.until : ds;
+    } else {
+      // 틀을 못 찾으면 그만둔 날짜를 따로 적어 둡니다 (다른 기기의 틀 때문에 되살아나지 않게)
+      hwRepeat.stopped = [...(hwRepeat.stopped || []), { id: item.rep, from: ds }].slice(-200);
     }
+    await hwSaveRepeat();
+    // 이번 주에서 이 날짜 뒤에 이미 찍혀 있는 것도 함께 치웁니다
+    for (const k of Object.keys(hwData.days))
+      if (k >= ds) hwData.days[k] = (hwData.days[k] || []).filter(t => t.rep !== item.rep);
   } else if (item.rep) {
-    hwHide(ds, item.rep);          // 이번 주만 — 다시 열어도 되살아나지 않게
+    hwHide(ds, item.rep);          // 이 날만 — 다시 열어도 되살아나지 않게
   }
   renderHw(parseYmd(hwWeek));
   hwTouch();
-  toast(alsoRepeat ? '반복을 그만두었습니다' : '이번 주에서 지웠습니다');
+  toast(after ? '이 날짜 이후로 지웠습니다' : '이 날에서만 지웠습니다');
 }
 
-/** '이번 주만' / '반복 그만' 을 묻습니다 */
+/** '이 날만' / '이 날짜 이후로 모두' 를 묻습니다 */
 function askHwScope(kind = '매주') {
   return new Promise(resolve => {
     const box = $('#hwscope');
     $('#hs-h').textContent = kind + ' 반복하는 할 일';
-    $('#hs-all').textContent = kind + ' 반복 그만하기';
+    $('#hs-after-note').textContent =
+      '앞으로의 ' + kind + ' 반복이 끝납니다. 지난 날짜에 적어 둔 것은 그대로 둡니다.';
     box.hidden = false;
     const done = v => { box.hidden = true; box.onclick = null; resolve(v); };
     box.onclick = e => {
